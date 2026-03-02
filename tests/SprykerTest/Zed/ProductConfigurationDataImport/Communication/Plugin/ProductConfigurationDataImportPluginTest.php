@@ -5,7 +5,7 @@
  * For full license information, please view the LICENSE file that was distributed with this source code.
  */
 
-namespace SprykerTest\Zed\ProductConfiguration\Communication\Plugin;
+namespace SprykerTest\Zed\ProductConfigurationDataImport\Communication\Plugin;
 
 use Codeception\Test\Unit;
 use Generated\Shared\Transfer\DataImporterConfigurationTransfer;
@@ -21,7 +21,7 @@ use SprykerTest\Shared\Testify\Helper\DataCleanupHelperTrait;
  *
  * @group SprykerTest
  * @group Zed
- * @group ProductConfiguration
+ * @group ProductConfigurationDataImport
  * @group Communication
  * @group Plugin
  * @group ProductConfigurationDataImportPluginTest
@@ -41,9 +41,6 @@ class ProductConfigurationDataImportPluginTest extends Unit
      */
     protected $tester;
 
-    /**
-     * @return void
-     */
     protected function setUp(): void
     {
         parent::setUp();
@@ -53,9 +50,6 @@ class ProductConfigurationDataImportPluginTest extends Unit
         });
     }
 
-    /**
-     * @return void
-     */
     public function testImportImportsData(): void
     {
         // Arrange
@@ -79,9 +73,6 @@ class ProductConfigurationDataImportPluginTest extends Unit
         $this->assertGreaterThan(0, $productConfigurationQuery->count(), 'Expected at least one entry in the database table but database table is empty.');
     }
 
-    /**
-     * @return void
-     */
     public function testImportThrowsExceptionWhenProductNotFound(): void
     {
         // Arrange
@@ -102,9 +93,6 @@ class ProductConfigurationDataImportPluginTest extends Unit
         $productConfigurationDataImportPlugin->import($dataImportConfigurationTransfer);
     }
 
-    /**
-     * @return void
-     */
     public function testGetImportTypeReturnsTypeOfImporter(): void
     {
         // Arrange

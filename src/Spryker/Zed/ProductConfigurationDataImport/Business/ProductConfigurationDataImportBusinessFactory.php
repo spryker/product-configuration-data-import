@@ -19,9 +19,6 @@ use Spryker\Zed\ProductConfigurationDataImport\Business\Model\Step\ProductConcre
  */
 class ProductConfigurationDataImportBusinessFactory extends DataImportBusinessFactory
 {
-    /**
-     * @return \Spryker\Zed\DataImport\Business\Model\DataImporterInterface
-     */
     public function createProductConfigurationDataImport(): DataImporterInterface
     {
         $dataImporter = $this->getCsvDataImporterFromConfig($this->getConfig()->getProductConfigurationDataImporterConfiguration());
@@ -36,9 +33,6 @@ class ProductConfigurationDataImportBusinessFactory extends DataImportBusinessFa
         return $dataImporter;
     }
 
-    /**
-     * @return \Spryker\Zed\ProductConfigurationDataImport\Business\Model\Step\ProductConcreteSkuToIdProductConcreteStep
-     */
     public function createConcreteSkuToIdProductStep(): ProductConcreteSkuToIdProductConcreteStep
     {
         return new ProductConcreteSkuToIdProductConcreteStep();

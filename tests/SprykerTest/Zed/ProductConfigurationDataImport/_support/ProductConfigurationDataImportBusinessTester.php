@@ -31,17 +31,11 @@ class ProductConfigurationDataImportBusinessTester extends Actor
 {
     use _generated\ProductConfigurationDataImportBusinessTesterActions;
 
-    /**
-     * @return void
-     */
     public function cleanProductConfigurationTable(): void
     {
         $this->getProductConfigurationQuery()->deleteAll();
     }
 
-    /**
-     * @return \Orm\Zed\ProductConfiguration\Persistence\SpyProductConfigurationQuery
-     */
     public function getProductConfigurationQuery(): SpyProductConfigurationQuery
     {
         return SpyProductConfigurationQuery::create();
