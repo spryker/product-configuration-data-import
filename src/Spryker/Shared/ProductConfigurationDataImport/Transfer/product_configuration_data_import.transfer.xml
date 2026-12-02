@@ -6,6 +6,8 @@
         <property name="fkProduct" type="int"/>
         <property name="configuratorKey" type="string"/>
         <property name="isComplete" type="bool"/>
+        <property name="sku" type="string"/>
+        <property name="defaultConfiguration" type="string"/>
     </transfer>
 
     <transfer name="ProductConfigurationInstance">
@@ -34,5 +36,19 @@
     </transfer>
 
     <transfer name="Filter">
+    </transfer>
+
+    <transfer name="ProductConfigurationCollectionRequest" strict="true">
+        <property name="productConfigurations" type="ProductConfiguration[]" singular="productConfiguration"/>
+        <property name="isValidatorRequired" type="bool"/>
+    </transfer>
+
+    <transfer name="ProductConfigurationCollectionResponse" strict="true">
+        <property name="errors" type="Error[]" singular="error"/>
+    </transfer>
+
+    <transfer name="Error">
+        <property name="message" type="string"/>
+        <property name="parameters" type="array" singular="parameter"/>
     </transfer>
 </transfers>

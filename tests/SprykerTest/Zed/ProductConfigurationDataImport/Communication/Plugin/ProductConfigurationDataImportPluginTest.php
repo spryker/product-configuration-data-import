@@ -14,7 +14,7 @@ use Generated\Shared\Transfer\ProductConcreteTransfer;
 use Spryker\Zed\DataImport\Business\Exception\DataImportException;
 use Spryker\Zed\ProductConfigurationDataImport\Communication\Plugin\ProductConfigurationDataImportPlugin;
 use Spryker\Zed\ProductConfigurationDataImport\ProductConfigurationDataImportConfig;
-use SprykerTest\Shared\Testify\Helper\DataCleanupHelperTrait;
+use SprykerTest\Zed\ProductConfigurationDataImport\ProductConfigurationDataImportBusinessTester;
 
 /**
  * Auto-generated group annotations
@@ -29,75 +29,120 @@ use SprykerTest\Shared\Testify\Helper\DataCleanupHelperTrait;
  */
 class ProductConfigurationDataImportPluginTest extends Unit
 {
-    use DataCleanupHelperTrait;
+    protected const string PRODUCT_CONFIGURATION_TEST_SKU = 'product_configuration_test_sku';
 
-    /**
-     * @var string
-     */
-    protected const PRODUCT_CONFIGURATION_TEST_SKU = 'product_configuration_test_sku';
+    protected const string FILE_NAME = 'import/product_configuration.csv';
 
-    /**
-     * @var \SprykerTest\Zed\ProductConfigurationDataImport\ProductConfigurationDataImportBusinessTester
-     */
-    protected $tester;
+    protected const string FILE_NAME_PRODUCT_NOT_EXISTS = 'import/product_configuration_product_not_exists.csv';
 
-    protected function setUp(): void
-    {
-        parent::setUp();
+    protected const string FILE_NAME_VALID_CONFIGURATION = 'import/product_configuration_valid_configuration.csv';
 
-        $this->getDataCleanupHelper()->_addCleanup(function (): void {
-            $this->tester->cleanProductConfigurationTable();
-        });
-    }
+    protected const string FILE_NAME_INVALID_CONFIGURATION = 'import/product_configuration_invalid_configuration.csv';
+
+    protected const string ERROR_MESSAGE_INVALID_CONFIGURATION = 'The product configuration of the product with SKU "%s" is invalid:%sgroups[0].default: The option ss316 does not exist.';
+
+    protected ProductConfigurationDataImportBusinessTester $tester;
 
     public function testImportImportsData(): void
     {
         // Arrange
-        $this->tester->haveProduct([
-            ProductConcreteTransfer::SKU => static::PRODUCT_CONFIGURATION_TEST_SKU,
-        ]);
-
-        $dataImporterReaderConfigurationTransfer = new DataImporterReaderConfigurationTransfer();
-        $dataImporterReaderConfigurationTransfer->setFileName(codecept_data_dir() . 'import/product_configuration.csv');
-
-        $dataImportConfigurationTransfer = new DataImporterConfigurationTransfer();
-        $dataImportConfigurationTransfer->setReaderConfiguration($dataImporterReaderConfigurationTransfer);
-
-        $productConfigurationDataImportPlugin = new ProductConfigurationDataImportPlugin();
+        $this->haveProductWithProductConfigurationCleanup();
 
         // Act
-        $productConfigurationDataImportPlugin->import($dataImportConfigurationTransfer);
-        $productConfigurationQuery = $this->tester->getProductConfigurationQuery();
+        (new ProductConfigurationDataImportPlugin())->import($this->createDataImporterConfiguration(static::FILE_NAME));
 
         // Assert
-        $this->assertGreaterThan(0, $productConfigurationQuery->count(), 'Expected at least one entry in the database table but database table is empty.');
+        $this->assertGreaterThan(0, $this->tester->getProductConfigurationQuery()->count(), 'Expected at least one entry in the database table but database table is empty.');
     }
 
     public function testImportThrowsExceptionWhenProductNotFound(): void
     {
         // Arrange
-        $dataImporterReaderConfigurationTransfer = new DataImporterReaderConfigurationTransfer();
-        $dataImporterReaderConfigurationTransfer->setFileName(codecept_data_dir() . 'import/product_configuration_product_not_exists.csv');
+        $dataImporterConfigurationTransfer = $this->createDataImporterConfiguration(static::FILE_NAME_PRODUCT_NOT_EXISTS)->setThrowException(true);
 
-        $dataImportConfigurationTransfer = new DataImporterConfigurationTransfer();
-        $dataImportConfigurationTransfer->setReaderConfiguration($dataImporterReaderConfigurationTransfer)
-            ->setThrowException(true);
-
-        $productConfigurationDataImportPlugin = new ProductConfigurationDataImportPlugin();
-
-        // Assert
+        // Expect
         $this->expectException(DataImportException::class);
         $this->expectExceptionMessage('Could not find product concrete by sku');
 
         // Act
-        $productConfigurationDataImportPlugin->import($dataImportConfigurationTransfer);
+        (new ProductConfigurationDataImportPlugin())->import($dataImporterConfigurationTransfer);
+    }
+
+    public function testImportImportsADefaultConfigurationThatPassesTheValidatorOfItsConfigurator(): void
+    {
+        // Arrange
+        $this->tester->haveConfiguratorValidatorPlugin();
+        $productConcreteTransfer = $this->haveProductWithProductConfigurationCleanup();
+
+        // Act
+        $dataImporterReportTransfer = (new ProductConfigurationDataImportPlugin())->import(
+            $this->createDataImporterConfiguration(static::FILE_NAME_VALID_CONFIGURATION),
+        );
+
+        // Assert
+        $this->assertTrue($dataImporterReportTransfer->getIsSuccess());
+        $this->assertSame(1, $this->tester->getProductConfigurationQuery()->filterByFkProduct($productConcreteTransfer->getIdProductConcrete())->count());
+    }
+
+    public function testImportImportsARowOfAConfiguratorWithoutValidatorWhileOtherConfiguratorsAreValidated(): void
+    {
+        // Arrange
+        $this->tester->haveConfiguratorValidatorPlugin();
+        $productConcreteTransfer = $this->haveProductWithProductConfigurationCleanup();
+
+        // Act
+        $dataImporterReportTransfer = (new ProductConfigurationDataImportPlugin())->import($this->createDataImporterConfiguration(static::FILE_NAME));
+
+        // Assert
+        $this->assertTrue($dataImporterReportTransfer->getIsSuccess());
+        $this->assertSame(1, $this->tester->getProductConfigurationQuery()->filterByFkProduct($productConcreteTransfer->getIdProductConcrete())->count());
+    }
+
+    public function testImportReportsEveryErrorOfTheValidatorWithTheSkuAndImportsNothing(): void
+    {
+        // Arrange
+        $this->tester->haveConfiguratorValidatorPlugin();
+        $this->tester->haveTranslatorWithTestTranslationFile();
+        $productConcreteTransfer = $this->haveProductWithProductConfigurationCleanup();
+
+        // Act
+        $dataImporterReportTransfer = (new ProductConfigurationDataImportPlugin())->import(
+            $this->createDataImporterConfiguration(static::FILE_NAME_INVALID_CONFIGURATION),
+        );
+
+        // Assert
+        $this->assertFalse($dataImporterReportTransfer->getIsSuccess());
+        $this->assertStringContainsString(
+            sprintf(static::ERROR_MESSAGE_INVALID_CONFIGURATION, static::PRODUCT_CONFIGURATION_TEST_SKU, PHP_EOL),
+            $dataImporterReportTransfer->getMessages()->offsetGet(0)->getMessage(),
+        );
+        $this->assertSame(0, $this->tester->getProductConfigurationQuery()->filterByFkProduct($productConcreteTransfer->getIdProductConcrete())->count());
     }
 
     public function testGetImportTypeReturnsTypeOfImporter(): void
     {
         // Arrange
         $productConfigurationDataImportPlugin = new ProductConfigurationDataImportPlugin();
+
+        // Act
+        $importType = $productConfigurationDataImportPlugin->getImportType();
+
         // Assert
-        $this->assertSame(ProductConfigurationDataImportConfig::IMPORT_TYPE_PRODUCT_CONFIGURATION, $productConfigurationDataImportPlugin->getImportType());
+        $this->assertSame(ProductConfigurationDataImportConfig::IMPORT_TYPE_PRODUCT_CONFIGURATION, $importType);
+    }
+
+    protected function haveProductWithProductConfigurationCleanup(): ProductConcreteTransfer
+    {
+        $productConcreteTransfer = $this->tester->haveProduct([ProductConcreteTransfer::SKU => static::PRODUCT_CONFIGURATION_TEST_SKU]);
+        $this->tester->addProductConfigurationCleanupForProductConcrete($productConcreteTransfer->getIdProductConcreteOrFail());
+
+        return $productConcreteTransfer;
+    }
+
+    protected function createDataImporterConfiguration(string $fileName): DataImporterConfigurationTransfer
+    {
+        return (new DataImporterConfigurationTransfer())->setReaderConfiguration(
+            (new DataImporterReaderConfigurationTransfer())->setFileName(codecept_data_dir() . $fileName),
+        );
     }
 }
